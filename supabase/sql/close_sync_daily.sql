@@ -61,17 +61,17 @@ begin
         'id', 'C' || substr(md5(c.ymd || c.mc || c.pn || clock_timestamp()::text), 1, 12),
         'date', c.ymd, 'mc', c.mc, 'proc', '', 'cust', coalesce(it ->> 'cust', ''), 'pn', c.pn, 'name', coalesce(it ->> 'name', ''),
         'w1', coalesce(split_part(c.worker, ',', 1), ''), 'w2', '', 'w3', '', 'w4', '',
-        'spm', coalesce(nullif((it ->> 'spm')::numeric, 0), (select (r ->> 'spm')::numeric from jsonb_array_elements(recs) r where r ->> 'mc' = c.mc and r ->> 'pn' = c.pn and coalesce((r ->> 'spm')::numeric, 0) > 0 order by r ->> 'date' desc limit 1), 0),  -- 2026-11-25: 품목 SPM 이 0이면 그 설비·품번 최근 일보 SPM (0이면 앱이 '단발'로 표시)
+        'spm', coalesce(nullif(nullif(it ->> 'spm', '')::numeric, 0), (select nullif(r ->> 'spm', '')::numeric from jsonb_array_elements(recs) r where r ->> 'mc' = c.mc and r ->> 'pn' = c.pn and coalesce(nullif(r ->> 'spm', '')::numeric, 0) > 0 order by r ->> 'date' desc limit 1), 0),  -- 2026-11-25: 품목 SPM 이 0이면 그 설비·품번 최근 일보 SPM (0이면 앱이 '단발'로 표시)
          'work', case when early then 540 else 660 end, 'brk', case when early then 80 else 90 end,
         'stop', 0, 'qty', c.q, 'ng', 0, 'ngp', 0, 'sr', '', 'note', '마감자료 자동 반영 (근무·정지 확인 필요)', 'reg', 1, 'src', '마감', 'ua', ts, 'by', ''));
       out := out || jsonb_build_object('d', c.ymd, 'mc', c.mc, 'pn', c.pn, 'act', '추가', 'old', null, 'new', c.q);
     elsif n = 1 then
-      if coalesce((recs -> (idx - 1) ->> 'qty')::numeric, 0) <> c.q and coalesce(recs -> (idx - 1) ->> 'src', '') <> '조정' then
-        out := out || jsonb_build_object('d', c.ymd, 'mc', c.mc, 'pn', c.pn, 'act', '수량', 'old', (recs -> (idx - 1) ->> 'qty')::numeric, 'new', c.q);
+      if coalesce(nullif(recs -> (idx - 1) ->> 'qty', '')::numeric, 0) <> c.q and coalesce(recs -> (idx - 1) ->> 'src', '') <> '조정' then
+        out := out || jsonb_build_object('d', c.ymd, 'mc', c.mc, 'pn', c.pn, 'act', '수량', 'old', nullif(recs -> (idx - 1) ->> 'qty', '')::numeric, 'new', c.q);
         recs := jsonb_set(recs, array[(idx - 1)::text], (recs -> (idx - 1)) || jsonb_build_object('qty', c.q, 'src', '마감', 'ua', ts));
       end if;
     else
-      if (select sum((r ->> 'qty')::numeric) from jsonb_array_elements(recs) r where r ->> 'date' = c.ymd and r ->> 'mc' = c.mc and r ->> 'pn' = c.pn and not ((v -> 'del') ? (r ->> 'id'))) <> c.q then
+      if (select sum(nullif(r ->> 'qty', '')::numeric) from jsonb_array_elements(recs) r where r ->> 'date' = c.ymd and r ->> 'mc' = c.mc and r ->> 'pn' = c.pn and not ((v -> 'del') ? (r ->> 'id'))) <> c.q then
         warn := warn || jsonb_build_object('d', c.ymd, 'mc', c.mc, 'pn', c.pn, 'why', '일보 줄 ' || n || '개 · 합계가 마감과 다름', 'close', c.q);
       end if;
     end if;
@@ -97,3 +97,6 @@ revoke all on function public.close_sync_daily(int, boolean) from public, anon, 
 -- insert into production_close (...) values ('2026-11-16','026','IW/OW-BDA-1113-2', ..., 13600, ..., '황덕순', '2026-11-16 18:49:46+09');
 -- 2026-11-24 사용자 허용: 07:20~23:50 30분마다 자동 실행. 수동 확인: select public.close_sync_daily(14, true);  -- true = 보기만
 select cron.schedule('prod-close-sync', '20,50 22,23,0-14 * * *', $$select public.close_sync_daily(14, false)$$);
+
+-- 2026-12-15: 품목 SPM 이 빈 글자("")인 품목(45631-26010)에서 숫자 변환 오류로 12/12 07:20 부터 자동 맞춤이 계속 실패 → 빈 글자는 nullif 로 처리 (위 본문에 반영)
+-- 같은 날 기준정보: mesPn 45631-26010 → 45631-26010C (39호기 C 완성품 마감이 일보 C 줄과 맞게), 품목 추가 1974-0023-21 UM FLINGER · 1861-597 BMW PL7 (SKF씰)
