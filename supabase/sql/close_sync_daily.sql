@@ -56,7 +56,7 @@ begin
     if n = 0 then
       it := (select i from jsonb_array_elements(items) i where i ->> 'pn' = c.pn limit 1);
       wd := extract(isodow from c.ymd::date);
-      early := wd = 3 or c.ymd between '2026-11-23' and '2026-11-27';
+      early := wd = 3 or c.ymd between '2026-11-23' and '2026-11-27' or c.ymd >= '2026-12-01';  -- 2026-12-15: 12월부터 잔업 없이 540분·휴식 80분
       recs := recs || jsonb_build_array(jsonb_build_object(
         'id', 'C' || substr(md5(c.ymd || c.mc || c.pn || clock_timestamp()::text), 1, 12),
         'date', c.ymd, 'mc', c.mc, 'proc', '', 'cust', coalesce(it ->> 'cust', ''), 'pn', c.pn, 'name', coalesce(it ->> 'name', ''),
