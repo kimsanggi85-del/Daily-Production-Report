@@ -10,6 +10,7 @@
 //  [2026-11-23] MES 실적이 없는 설비도 현장 마감(실제양품)이 있으면 알림에 포함
 //  [2026-11-24] 08:00 마감 확인은 미마감이 없던 날도 매일 발송 · 품번 줄마다 호기 표기 (machine_status 설비명 앞 숫자)
 //  [2026-11-25] ntfy.sh 가 Edge Function 발송을 429 로 거절하면 DB 중계(ntfy_relay)로 발송
+//  [2026-12-15] 당분간 모든 요일 17시 종료 (SHORT_FROM) → 마감 알림 17:10
 //  주말 알림 끄기는 pg_cron 쪽(run_if_weekday)에서 한다
 const SB_URL = "https://omngtyewdaqpphnzeate.supabase.co";
 const SB_KEY = "sb_publishable_9j2YkkL-7ul1TrhH-NjVdQ_vWDG2-1D";
@@ -53,7 +54,9 @@ const morningGreet = (d: string) => {
 const toMin = (t: string) => { const [h, m] = String(t).split(":").map(Number); return (h || 0) * 60 + (m || 0); };
 // 17시 종료로 바꾼 날 (임시 단축 — 2026-11-23 요청: 그 주만 17시 종료, 자동 마감 17:00)
 const EARLY_OFF = new Set(["2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27"]);
-const offOf = (d: string) => { const w = new Date(d + "T00:00:00Z").getUTCDay(); return (HOLI[d] || EARLY_OFF.has(d) || w === 0 || w === 3 || w === 6) ? "17:00" : "19:00"; };
+// 2026-12-15 요청: 당분간 모든 요일 17시 종료 → 17:10 마감 알림 (scripts/auto_close.mjs 와 같은 기준)
+const SHORT_FROM = "2026-12-15";
+const offOf = (d: string) => { const w = new Date(d + "T00:00:00Z").getUTCDay(); return (HOLI[d] || EARLY_OFF.has(d) || d >= SHORT_FROM || w === 0 || w === 3 || w === 6) ? "17:00" : "19:00"; };
 const norm = (s: unknown) => String(s ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
 const fm = (x: number) => Math.round(x).toLocaleString("ko-KR");
 const kstNow = () => new Date(Date.now() + 9 * 3600e3).toISOString();

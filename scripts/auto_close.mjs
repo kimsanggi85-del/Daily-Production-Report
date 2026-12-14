@@ -38,7 +38,9 @@ async function sb(p) { const r = await fetch(SB_URL + p, { headers: hdr }); if (
 const HOLI = Function("return " + html.match(/const HOLI=(\{[\s\S]*?\});/)[1])();
 // 17시 종료로 바꾼 날 (임시 단축 — 2026-11-23 요청: 그 주만 17:00 마감, 종료 후 대기 없음)
 const EARLY_OFF = new Set(["2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27"]);
-const offOf = (dt) => { const w = new Date(dt + "T00:00:00Z").getUTCDay(); return (HOLI[dt] || EARLY_OFF.has(dt) || w === 0 || w === 3 || w === 6) ? "17:00" : "19:00"; };
+// 2026-12-15 요청: 당분간 모든 요일 17시 종료 → 17:10 마감 (이 날짜부터, 되돌릴 때 SHORT_FROM 을 지우거나 끝 날짜를 정한다)
+const SHORT_FROM = "2026-12-15";
+const offOf = (dt) => { const w = new Date(dt + "T00:00:00Z").getUTCDay(); return (HOLI[dt] || EARLY_OFF.has(dt) || dt >= SHORT_FROM || w === 0 || w === 3 || w === 6) ? "17:00" : "19:00"; };
 
 async function main() {
   const doneRow = await sb(`/rest/v1/kv_store?key=eq.${DONE_KEY}&select=value`);

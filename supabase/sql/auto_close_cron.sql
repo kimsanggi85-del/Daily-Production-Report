@@ -135,3 +135,9 @@ select cron.schedule('prod-wo-0930', '30 0 * * 1-5', $$select public.trigger_aut
 -- 자동 마감(scripts/auto_close.mjs)·마감 알림(prod-close-notify) 은 EARLY_OFF 날짜 목록으로 처리
 -- 2026-11-23 추가 요청: 이번 주 마감 시각 17:00 (종료 후 대기 없음). 11/24~27 17:00 에 한 번 더 실행, 17:10 은 예비
 select cron.schedule('prod-auto-close-1700-tmp', '0 8 24-27 11 *', $$select public.trigger_auto_close('evening')$$);
+
+-- ── 2026-12-15: 당분간 모든 요일 17시 종료 → 17:10 마감 ──
+-- check_auto_close · close_missing_notify 의 off_t 판정에 "or d >= date '2026-12-15'" 추가 (DB에 적용됨)
+-- 자동 마감(scripts/auto_close.mjs)·마감 알림(prod-close-notify v10) 은 SHORT_FROM = "2026-12-15" 로 처리
+-- 예약: prod-auto-close-1710(매일 17:10) 이 마감, prod-auto-close-1910·late 는 예비(이미 마감이면 건너뜀)
+-- 되돌릴 때: 위 세 곳의 2026-12-15 조건을 지우거나 끝 날짜를 넣는다
